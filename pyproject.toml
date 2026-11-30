@@ -16,6 +16,7 @@ dependencies = [
     "pyomo>=6.10.1",
     "scikit-learn>=1.9.1",
     "scipy>=1.17.1",
+    "shap>=0.51.0",
     "tqdm>=4.70.1",
 ]
 
