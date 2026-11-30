@@ -28,6 +28,7 @@ def build_model(
     N_DEPREC: int = 20,
     N_PERIODS: int = 10,
     big_m: float = 1e4,
+    dividends: bool = False,
 ):
 
     ntlosses_data        = ntlosses_data        or {t: 0.05 for t in range(N_PERIODS)}
@@ -58,6 +59,7 @@ def build_model(
     model.T1 = Param(initialize=grace_period, mutable=True)
     model.T2 = Param(initialize=amortization_period, mutable=True)
     model.COST_OF_DEBT = Param(initialize=cost_debt, mutable=True)
+    model.COST_OF_EQUITY = Param(initialize=cost_equity, mutable=True)
  
     wacc_value = cost_equity * pct_equity + cost_debt * pct_debt
     model.WACC = Param(initialize=wacc_value, mutable=True)
@@ -103,6 +105,13 @@ def build_model(
     model.taxable      = Var(model.T, within=NonNegativeReals)
     model.service_margin = Var(model.T, within=NonNegativeReals)
     model.sub_or_mar   = Var(model.T, within=Binary)
+    model.cash_available = Var(model.T, within=Reals)
+
+    if dividends:
+        model.dividend      = Var(model.T, within=NonNegativeReals)
+        model.cash_positive = Var(model.T, within=NonNegativeReals)
+        model.cash_negative = Var(model.T, within=NonNegativeReals)
+        model.has_cash      = Var(model.T, within=Binary)
  
     # -------------- OBJECTIVE FUNCTION -------------------
     def obj_rule(m):
@@ -264,9 +273,38 @@ def build_model(
         return m.equity[t] == 0
     model.c_equity = Constraint(model.T, rule=equity_rule)
 
+    def cash_available_rule(m, t):
+        # Cash generated in the year before paying dividends
+        return m.cash_available[t] == m.ebitda[t] - m.taxes[t] + m.dwc[t] - m.capex_data[t] - m.financial_expenses[t] - m.repay[t] + m.equity[t]
+    model.c_cash_available = Constraint(model.T, rule=cash_available_rule)
+
     def cash_flow_rule(m, t):
-        return m.cash_flow[t] == m.ebitda[t] - m.taxes[t] + m.dwc[t] - m.capex_data[t] - m.financial_expenses[t] - m.repay[t] + m.equity[t]
+        dividend = m.dividend[t] if dividends else 0
+        return m.cash_flow[t] == m.cash_available[t] - dividend
     model.c_cash_flow = Constraint(model.T, rule=cash_flow_rule)
+
+    # ---- Change 1: shareholders are paid dividends out of positive yearly cash ----
+    if dividends:
+        def cash_sign_rule(m, t):
+            return m.cash_available[t] == m.cash_positive[t] - m.cash_negative[t]
+        model.c_cash_sign = Constraint(model.T, rule=cash_sign_rule)
+
+        def cash_positive_rule(m, t):
+            return m.cash_positive[t] <= big_m * m.has_cash[t]
+        model.c_cash_positive = Constraint(model.T, rule=cash_positive_rule)
+
+        def cash_negative_rule(m, t):
+            return m.cash_negative[t] <= big_m * (1 - m.has_cash[t])
+        model.c_cash_negative = Constraint(model.T, rule=cash_negative_rule)
+
+        def dividend_cash_rule(m, t):
+            return m.dividend[t] <= m.cash_positive[t]
+        model.c_dividend_cash = Constraint(model.T, rule=dividend_cash_rule)
+
+        def dividend_target_rule(m):
+            # Over the horizon, shareholders must receive their required return every year
+            return sum(m.dividend[t] for t in m.T) >= m.COST_OF_EQUITY * sum(m.equity[t] for t in m.T) * N_PERIODS
+        model.c_dividend_target = Constraint(rule=dividend_target_rule)
 
     def debt_rule(m, t):
         return m.debt[t] >= -m.cash_flow[t]
