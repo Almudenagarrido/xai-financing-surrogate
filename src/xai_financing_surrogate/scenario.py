@@ -4,6 +4,12 @@ from .model import make_capex_data, make_k1_k2
 N_PERIODS = CASE.N_PERIODS
 DATA_YEARS = CASE.DATA_YEARS
 
+# Final model version (v4c): every change of the model audit switched on
+FINAL_SWITCHES = dict(
+    dividends=True, cash_carryover=True, wc_cash_sign=True,
+    existing_network=True, capex_cap=True, pay_legacy_return=True,
+)
+
 
 def extend(values: list, n_periods: int, growth_pct: float = 0.0) -> list:
     """Extend a yearly series beyond the data years at a constant growth rate."""
