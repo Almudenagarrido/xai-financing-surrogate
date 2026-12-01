@@ -22,6 +22,7 @@ def fixed_params(n_periods: int = N_PERIODS) -> dict:
         'demand_base':          demand_base,
         'K1':                   k1,
         'K2':                   k2,
+        'rab_t0':               demand_base / k1,   # existing network sized to serve the base demand
         'cost_upstream_data':   dict(enumerate(extend(CASE.UPSTREAM, n_periods, CASE.UPSTREAM_GROWTH))),
         'ntlosses_data':        {t: v / 100 for t, v in enumerate(extend(CASE.NTL, n_periods))},
         'days_receivable_data': dict(enumerate(extend(CASE.DAYS_REC, n_periods))),
