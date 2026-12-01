@@ -10,14 +10,15 @@ TFG_CASE = dict(
     amortization_period=25, pct_grants=0.13, years_realisation=5, tariff_y1=0.15,
 )
 
-# Each version switches on one more change on top of the previous one
-SWITCHES = [
-    ("v1 dividends", "dividends"),
-    ("v2 cash carryover", "cash_carryover"),
-    ("v3 working capital sign", "wc_cash_sign"),
-    ("v4a existing network", "existing_network"),
-    ("v4b capex cap", "capex_cap"),
-    ("v4c legacy return", "pay_legacy_return"),
+# Each version changes some switches on top of the previous one
+VERSIONS = [
+    ("v1 dividends", {"dividends": True}),
+    ("v2 cash carryover", {"cash_carryover": True}),
+    ("v3 working capital sign", {"wc_cash_sign": True}),
+    ("v4a existing network", {"existing_network": True}),
+    ("v4b capex cap", {"capex_cap": True}),
+    ("v4c legacy return paid out", {"pay_legacy_return": True}),
+    ("v4d no return on legacy", {"pay_legacy_return": False, "exclude_legacy_return": True}),
 ]
 
 
@@ -29,11 +30,7 @@ def solve_total_debt(flags):
 
 if __name__ == "__main__":
     flags = {}
-    print(f"{'v0 original model':<26} {solve_total_debt(flags):8.1f}")
-    for name, switch in SWITCHES:
-        flags[switch] = True
-        print(f"{name:<26} {solve_total_debt(flags):8.1f}")
-
-    # Does the cash carryover matter once investment is capped?
-    flags["cash_carryover"] = False
-    print(f"{'v4c without carryover':<26} {solve_total_debt(flags):8.1f}")
+    print(f"{'v0 original model':<28} {solve_total_debt(flags):8.1f}")
+    for name, changes in VERSIONS:
+        flags.update(changes)
+        print(f"{name:<28} {solve_total_debt(flags):8.1f}")

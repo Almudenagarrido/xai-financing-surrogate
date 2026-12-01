@@ -36,6 +36,7 @@ def build_model(
     capex_cap: bool = False,
     capex_rab: float = 0.3,
     pay_legacy_return: bool = False,
+    exclude_legacy_return: bool = False,
 ):
 
     ntlosses_data        = ntlosses_data        or {t: 0.05 for t in range(N_PERIODS)}
@@ -183,9 +184,12 @@ def build_model(
         return m.provisions[t] == m.NTLOSSES[t] * m.tariff_income[t]
     model.c_provisions = Constraint(model.T, rule=provisions_rule)
 
+    # Change 4d: the regulator pays no return on the existing network (only on new assets)
+    legacy_rab = rab_start if exclude_legacy_return else 0.0
+
     def acofservice_rule(m, t):
         return m.acofservice[t] == (
-            m.WACC * m.rab[t] + m.upstream[t] + m.opex[t] + m.provisions[t]
+            m.WACC * (m.rab[t] - legacy_rab) + m.upstream[t] + m.opex[t] + m.provisions[t]
             + m.dwc[t] + m.da[t] + m.taxes[t]
         )
     model.c_acofservice = Constraint(model.T, rule=acofservice_rule)

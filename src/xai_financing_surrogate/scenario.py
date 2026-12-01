@@ -7,7 +7,7 @@ DATA_YEARS = CASE.DATA_YEARS
 # Final model version (v4c): every change of the model audit switched on
 FINAL_SWITCHES = dict(
     dividends=True, cash_carryover=True, wc_cash_sign=True,
-    existing_network=True, capex_cap=True, pay_legacy_return=True,
+    existing_network=True, capex_cap=True, exclude_legacy_return=True,
 )
 
 
