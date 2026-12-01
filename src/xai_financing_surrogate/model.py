@@ -29,6 +29,12 @@ def build_model(
     N_PERIODS: int = 10,
     big_m: float = 1e4,
     dividends: bool = False,
+    cash_carryover: bool = False,
+    wc_cash_sign: bool = False,
+    existing_network: bool = False,
+    rab_t0: float = 1000.0,
+    capex_cap: bool = False,
+    capex_rab: float = 0.3,
 ):
 
     ntlosses_data        = ntlosses_data        or {t: 0.05 for t in range(N_PERIODS)}
@@ -37,6 +43,8 @@ def build_model(
     cost_upstream_data   = cost_upstream_data   or {t:  0.0 for t in range(N_PERIODS)}
     realisation_periods = set(range(years_realisation))
     TARIFF = TARIFF or {t: 0.0 for t in range(N_PERIODS)}
+    # Change 4a: value of the network that already exists at t = 0 (0 = greenfield, as in v0)
+    rab_start = rab_t0 if existing_network else 0.0
  
     model = ConcreteModel()
  
@@ -77,6 +85,8 @@ def build_model(
  
     model.capex_data = Var(model.T, within=NonNegativeReals)
     model.rab = Var(model.T, within=NonNegativeReals)
+    if existing_network:
+        model.capex_repo = Var(model.T, within=NonNegativeReals)
     model.wc = Var(model.T, within=Reals)
     model.dwc = Var(model.T, within=Reals)
     model.treceivables = Var(model.T, within=NonNegativeReals)
@@ -106,6 +116,8 @@ def build_model(
     model.service_margin = Var(model.T, within=NonNegativeReals)
     model.sub_or_mar   = Var(model.T, within=Binary)
     model.cash_available = Var(model.T, within=Reals)
+    if cash_carryover:
+        model.cash_balance = Var(model.T, within=NonNegativeReals)
 
     if dividends:
         model.dividend      = Var(model.T, within=NonNegativeReals)
@@ -178,10 +190,24 @@ def build_model(
     model.c_acofservice = Constraint(model.T, rule=acofservice_rule)
  
     def rab_rule(m, t):
-        if t == first_t:
-            return m.rab[t] == m.capex_data[t] - m.da[t]
-        return m.rab[t] == m.capex_data[t] - m.da[t] + m.rab[t - 1]
+        previous = rab_start if t == first_t else m.rab[t - 1]
+        replacement = m.capex_repo[t] if existing_network else 0
+        return m.rab[t] == previous + m.capex_data[t] + replacement - m.da[t]
     model.c_rab = Constraint(model.T, rule=rab_rule)
+
+    if existing_network:
+        # ---- Change 4a: worn-out assets are replaced (existing network + new assets after N_DEPREC years) ----
+        def capex_repo_rule(m, t):
+            renewed_new = m.capex_data[t - N_DEPREC] if t - N_DEPREC >= first_t else 0
+            return m.capex_repo[t] == rab_start / N_DEPREC + renewed_new
+        model.c_capex_repo = Constraint(model.T, rule=capex_repo_rule)
+
+    if capex_cap:
+        # ---- Change 4c: new investment per year is capped at a share of last year's RAB ----
+        def capex_max_rule(m, t):
+            previous = rab_start if t == first_t else m.rab[t - 1]
+            return m.capex_data[t] <= capex_rab * previous
+        model.c_capex_max = Constraint(model.T, rule=capex_max_rule)
 
     def dwc_rule(m, t):
         if t == first_t:
@@ -202,7 +228,7 @@ def build_model(
     model.c_tpayables = Constraint(model.T, rule=tpayables_rule)
  
     def da_rule(m, t):
-        return m.da[t] == (1 / m.N_DEPREC) * sum(m.capex_data[s] for s in m.T if s <= t)
+        return m.da[t] == (1 / m.N_DEPREC) * (rab_start + sum(m.capex_data[s] for s in m.T if s <= t))
     model.c_da = Constraint(model.T, rule=da_rule)
  
     def ebt_cum_rule(m, t):
@@ -275,12 +301,16 @@ def build_model(
 
     def cash_available_rule(m, t):
         # Cash generated in the year before paying dividends
-        return m.cash_available[t] == m.ebitda[t] - m.taxes[t] + m.dwc[t] - m.capex_data[t] - m.financial_expenses[t] - m.repay[t] + m.equity[t]
+        # Change 3: money stuck in working capital is cash that does NOT come in
+        dwc_cash = -m.dwc[t] if wc_cash_sign else m.dwc[t]
+        replacement = m.capex_repo[t] if existing_network else 0
+        return m.cash_available[t] == m.ebitda[t] - m.taxes[t] + dwc_cash - m.capex_data[t] - replacement - m.financial_expenses[t] - m.repay[t] + m.equity[t]
     model.c_cash_available = Constraint(model.T, rule=cash_available_rule)
 
     def cash_flow_rule(m, t):
         dividend = m.dividend[t] if dividends else 0
-        return m.cash_flow[t] == m.cash_available[t] - dividend
+        new_debt = m.debt[t] if cash_carryover else 0
+        return m.cash_flow[t] == m.cash_available[t] - dividend + new_debt
     model.c_cash_flow = Constraint(model.T, rule=cash_flow_rule)
 
     # ---- Change 1: shareholders are paid dividends out of positive yearly cash ----
@@ -306,9 +336,16 @@ def build_model(
             return sum(m.dividend[t] for t in m.T) >= m.COST_OF_EQUITY * sum(m.equity[t] for t in m.T) * N_PERIODS
         model.c_dividend_target = Constraint(rule=dividend_target_rule)
 
-    def debt_rule(m, t):
-        return m.debt[t] >= -m.cash_flow[t]
-    model.c_debt = Constraint(model.T, rule=debt_rule)
+    if cash_carryover:
+        # ---- Change 2: surplus cash carries over; the balance can never go negative ----
+        def cash_balance_rule(m, t):
+            previous = 0 if t == first_t else m.cash_balance[t - 1]
+            return m.cash_balance[t] == previous + m.cash_flow[t]
+        model.c_cash_balance = Constraint(model.T, rule=cash_balance_rule)
+    else:
+        def debt_rule(m, t):
+            return m.debt[t] >= -m.cash_flow[t]
+        model.c_debt = Constraint(model.T, rule=debt_rule)
  
     def capex_total_rule(m):
         return sum(m.capex_data[t] for t in m.T) == m.capex_total
