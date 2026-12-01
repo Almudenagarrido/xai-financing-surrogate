@@ -35,6 +35,7 @@ def build_model(
     rab_t0: float = 1000.0,
     capex_cap: bool = False,
     capex_rab: float = 0.3,
+    pay_legacy_return: bool = False,
 ):
 
     ntlosses_data        = ntlosses_data        or {t: 0.05 for t in range(N_PERIODS)}
@@ -203,7 +204,7 @@ def build_model(
         model.c_capex_repo = Constraint(model.T, rule=capex_repo_rule)
 
     if capex_cap:
-        # ---- Change 4c: new investment per year is capped at a share of last year's RAB ----
+        # ---- Change 4b: new investment per year is capped at a share of last year's RAB ----
         def capex_max_rule(m, t):
             previous = rab_start if t == first_t else m.rab[t - 1]
             return m.capex_data[t] <= capex_rab * previous
@@ -304,7 +305,9 @@ def build_model(
         # Change 3: money stuck in working capital is cash that does NOT come in
         dwc_cash = -m.dwc[t] if wc_cash_sign else m.dwc[t]
         replacement = m.capex_repo[t] if existing_network else 0
-        return m.cash_available[t] == m.ebitda[t] - m.taxes[t] + dwc_cash - m.capex_data[t] - replacement - m.financial_expenses[t] - m.repay[t] + m.equity[t]
+        # Change 4c: the return on the existing network goes to whoever financed it before t = 0
+        legacy_return = m.WACC * rab_start if pay_legacy_return else 0
+        return m.cash_available[t] == m.ebitda[t] - m.taxes[t] + dwc_cash - m.capex_data[t] - replacement - legacy_return - m.financial_expenses[t] - m.repay[t] + m.equity[t]
     model.c_cash_available = Constraint(model.T, rule=cash_available_rule)
 
     def cash_flow_rule(m, t):
