@@ -1,13 +1,15 @@
 from pathlib import Path
 
 import pandas as pd
+from xai_financing_surrogate.scenario import FINAL_SWITCHES
 from sklearn.model_selection import train_test_split
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DATA_PATH = PROJECT_ROOT / 'data' / 'dataset_uniform_n6000_seed42.csv'
+DATA_PATH = PROJECT_ROOT / 'data' / 'dataset_v4d_uniform_n6000_seed42.csv'
+DATA_PATH_V0 = PROJECT_ROOT / 'data' / 'dataset_uniform_n6000_seed42.csv'   # original model, kept for the audit
 MODELS_DIR = PROJECT_ROOT / 'models'
-# Model switches the dataset was generated with (empty = original model, v0)
-DATASET_SWITCHES = {}
+# Model switches the dataset was generated with
+DATASET_SWITCHES = FINAL_SWITCHES
 
 # Only the eight negotiation inputs feed the surrogate
 FEATURES = ['pct_debt', 'cost_debt', 'equity_premium', 'grace_period', 'amortization_period', 'pct_grants', 'years_realisation', 'tariff_y1']
@@ -32,17 +34,18 @@ def load_dataset(path: Path = DATA_PATH) -> pd.DataFrame:
 
 
 def split_dataset(dataset: pd.DataFrame):
-    """70 / 15 / 15 split, stratified on zero vs. positive debt.
+    """70 / 15 / 15 split, stratified on debt quartiles.
 
     Every notebook calls this function, so all of them see exactly the same
     train, validation and test samples.
     """
     X, y = dataset[FEATURES], dataset[TARGET]
-    is_zero_debt = y == 0
+    # Debt bands keep low, medium and high debts equally represented in every subset
+    debt_band = pd.qcut(y, 4, labels=False, duplicates='drop')
 
     X_train, X_temp, y_train, y_temp = train_test_split(
-        X, y, test_size=0.30, stratify=is_zero_debt, random_state=SEED)
+        X, y, test_size=0.30, stratify=debt_band, random_state=SEED)
     X_val, X_test, y_val, y_test = train_test_split(
-        X_temp, y_temp, test_size=0.50, stratify=is_zero_debt.loc[y_temp.index], random_state=SEED)
+        X_temp, y_temp, test_size=0.50, stratify=debt_band.loc[y_temp.index], random_state=SEED)
 
     return X_train, X_val, X_test, y_train, y_val, y_test
