@@ -1,7 +1,8 @@
 """Rwanda case study inputs (Electricity & E-Cooking)
 """
 
-N_PERIODS = 12  # planning horizon, 2023-2034
+N_PERIODS = 12    # default planning horizon (years)
+DATA_YEARS = 12   # years with techno-economic data; later years are extrapolated
 
 # ----------------- COUNTRY-LEVEL INPUTS ----------------------
 TAX_RATE  = 28
@@ -30,6 +31,7 @@ TECHNO = {
 }
 
 UPSTREAM = [0]*12
+UPSTREAM_GROWTH = 5   # yearly growth (%) used to extend upstream beyond the data years
 
 # Baseline tariff (reference only)
 TARIFF_BASELINE = [0.15, 0.16, 0.17, 0.17, 0.18, 0.19, 0.20, 0.21, 0.22, 0.23, 0.24, 0.26]

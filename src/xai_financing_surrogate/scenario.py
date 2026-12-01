@@ -1,34 +1,40 @@
-# Fixed non-negotiable model inputs for case study
-
 from . import rwanda_inputs as CASE
 from .model import make_capex_data, make_k1_k2
 
 N_PERIODS = CASE.N_PERIODS
+DATA_YEARS = CASE.DATA_YEARS
 
 
-def fixed_params() -> dict:
-    """Negotiation deliberately left out (sampled inputs)
-    """
-    demand_base, k1, k2 = make_k1_k2(CASE.TECHNO, N_PERIODS)
+def extend(values: list, n_periods: int, growth_pct: float = 0.0) -> list:
+    """Extend a yearly series beyond the data years at a constant growth rate."""
+    growth = 1 + growth_pct / 100
+    extra = [values[-1] * growth ** k for k in range(1, n_periods - len(values) + 1)]
+    return list(values) + extra
 
+
+def fixed_params(n_periods: int = N_PERIODS) -> dict:
+    """Case inputs that are not negotiated."""
+    # Regressions and total capex come from the data years; capex scales with the horizon
+    demand_base, k1, k2 = make_k1_k2(CASE.TECHNO, DATA_YEARS)
+    capex_total = make_capex_data(CASE.TECHNO, DATA_YEARS) * n_periods / DATA_YEARS
     return {
-        'capex_total':          make_capex_data(CASE.TECHNO, N_PERIODS),
+        'capex_total':          capex_total,
         'demand_base':          demand_base,
         'K1':                   k1,
         'K2':                   k2,
-        'cost_upstream_data':   dict(enumerate(CASE.UPSTREAM)),
-        'ntlosses_data':        {t: v / 100 for t, v in enumerate(CASE.NTL)},
-        'days_receivable_data': dict(enumerate(CASE.DAYS_REC)),
-        'days_payable_data':    dict(enumerate(CASE.DAYS_PAY)),
+        'cost_upstream_data':   dict(enumerate(extend(CASE.UPSTREAM, n_periods, CASE.UPSTREAM_GROWTH))),
+        'ntlosses_data':        {t: v / 100 for t, v in enumerate(extend(CASE.NTL, n_periods))},
+        'days_receivable_data': dict(enumerate(extend(CASE.DAYS_REC, n_periods))),
+        'days_payable_data':    dict(enumerate(extend(CASE.DAYS_PAY, n_periods))),
         'TAXRATE':              CASE.TAX_RATE / 100,
-        'N_PERIODS':            N_PERIODS,
+        'N_PERIODS':            n_periods,
     }
 
 
-def tariff_path(tariff_y1: float) -> dict:
-
+def tariff_path(tariff_y1: float, n_periods: int = N_PERIODS) -> dict:
+    """Tariff grows with inflation from its first-year value."""
     growth = 1 + CASE.INFLATION / 100
-    return {t: tariff_y1 * growth ** t for t in range(N_PERIODS)}
+    return {t: tariff_y1 * growth ** t for t in range(n_periods)}
 
 
 def build_params(
@@ -40,9 +46,10 @@ def build_params(
     pct_grants: float,
     years_realisation: int,
     tariff_y1: float,
+    n_periods: int = N_PERIODS,
 ) -> dict:
-
-    return fixed_params() | {
+    """Full parameter set for build_model from the 8 negotiation inputs."""
+    return fixed_params(n_periods) | {
         'pct_debt':            pct_debt,
         'pct_equity':          1 - pct_debt,
         'cost_debt':           cost_debt,
@@ -51,5 +58,5 @@ def build_params(
         'amortization_period': amortization_period,
         'pct_grants':          pct_grants,
         'years_realisation':   years_realisation,
-        'TARIFF':              tariff_path(tariff_y1),
+        'TARIFF':              tariff_path(tariff_y1, n_periods),
     }
