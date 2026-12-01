@@ -61,6 +61,6 @@ if __name__ == '__main__':
     print(dataset['total_debt'].describe().round(2))
 
     DATA_DIR.mkdir(exist_ok=True)
-    out_path = DATA_DIR / f'dataset_v4c_uniform_n{N_SAMPLES}_seed{SEED}.csv'
+    out_path = DATA_DIR / f'dataset_v4d_uniform_n{N_SAMPLES}_seed{SEED}.csv'
     dataset.to_csv(out_path, index=False)
     print(f"Saved {out_path}")
