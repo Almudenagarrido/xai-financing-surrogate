@@ -6,6 +6,8 @@ from sklearn.model_selection import train_test_split
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_PATH = PROJECT_ROOT / 'data' / 'dataset_uniform_n6000_seed42.csv'
 MODELS_DIR = PROJECT_ROOT / 'models'
+# Model switches the dataset was generated with (empty = original model, v0)
+DATASET_SWITCHES = {}
 
 # Only the eight negotiation inputs feed the surrogate
 FEATURES = ['pct_debt', 'cost_debt', 'equity_premium', 'grace_period', 'amortization_period', 'pct_grants', 'years_realisation', 'tariff_y1']
