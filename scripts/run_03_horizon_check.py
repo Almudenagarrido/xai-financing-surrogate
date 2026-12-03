@@ -8,7 +8,7 @@ from xai_financing_surrogate.model import build_model
 from xai_financing_surrogate.plotting import BLUE, MUTED, ORANGE, apply_style
 from xai_financing_surrogate.scenario import build_params
 
-TFG_CASE = dict(
+REFERENCE_DEAL = dict(
     pct_debt=0.8, cost_debt=0.08, equity_premium=0.08, grace_period=5,
     amortization_period=25, pct_grants=0.13, years_realisation=5, tariff_y1=0.15,
 )
@@ -20,10 +20,10 @@ SWITCHES = dict(
 
 
 def solve(n_periods, inflated_tariff=True):
-    params = build_params(**TFG_CASE, n_periods=n_periods)
+    params = build_params(**REFERENCE_DEAL, n_periods=n_periods)
     if not inflated_tariff:
         # Same first-year tariff, kept constant (everything in real terms)
-        params["TARIFF"] = {t: TFG_CASE["tariff_y1"] for t in range(n_periods)}
+        params["TARIFF"] = {t: REFERENCE_DEAL["tariff_y1"] for t in range(n_periods)}
     model = build_model(**params, **SWITCHES, big_m=1e5)
     SolverFactory("appsi_highs").solve(model)
     return model

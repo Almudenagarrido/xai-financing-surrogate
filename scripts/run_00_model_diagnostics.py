@@ -20,7 +20,7 @@ WARN_SHARE = 0.9
 GUARDED_VARS = ['profit', 'loss', 'lt_subsidies', 'service_margin', 'taxable', 'cum']
 
 CASES = {
-    'TFG baseline': dict(
+    'Reference deal': dict(
         pct_debt=0.8, cost_debt=0.08, equity_premium=0.08, grace_period=5,
         amortization_period=25, pct_grants=0.13, years_realisation=5, tariff_y1=0.15),
     'harsh terms': dict(

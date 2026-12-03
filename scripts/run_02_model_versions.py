@@ -1,11 +1,11 @@
-"""Solve the TFG baseline case with every model version (cumulative switches)."""
+"""Solve the Reference deal with every model version (cumulative switches)."""
 
 from pyomo.environ import SolverFactory, value
 
 from xai_financing_surrogate.model import build_model
 from xai_financing_surrogate.scenario import build_params
 
-TFG_CASE = dict(
+REFERENCE_DEAL = dict(
     pct_debt=0.8, cost_debt=0.08, equity_premium=0.08, grace_period=5,
     amortization_period=25, pct_grants=0.13, years_realisation=5, tariff_y1=0.15,
 )
@@ -24,7 +24,7 @@ VERSIONS = [
 
 
 def solve_total_debt(flags):
-    model = build_model(**build_params(**TFG_CASE), **flags)
+    model = build_model(**build_params(**REFERENCE_DEAL), **flags)
     SolverFactory("appsi_highs").solve(model)
     return value(model.obj)
 
