@@ -37,6 +37,7 @@ def build_model(
     capex_rab: float = 0.3,
     pay_legacy_return: bool = False,
     exclude_legacy_return: bool = False,
+    exclude_grant_return: bool = False,
 ):
 
     ntlosses_data        = ntlosses_data        or {t: 0.05 for t in range(N_PERIODS)}
@@ -87,6 +88,8 @@ def build_model(
  
     model.capex_data = Var(model.T, within=NonNegativeReals)
     model.rab = Var(model.T, within=NonNegativeReals)
+    if exclude_grant_return:
+        model.grant_rab = Var(model.T, within=NonNegativeReals)
     if existing_network:
         model.capex_repo = Var(model.T, within=NonNegativeReals)
     model.wc = Var(model.T, within=Reals)
@@ -188,10 +191,11 @@ def build_model(
     legacy_rab = rab_start if exclude_legacy_return else 0.0
 
     def acofservice_rule(m, t):
+        # Change 4e: the part of the network paid with grants earns no return
+        grant_rab = m.grant_rab[t] if exclude_grant_return else 0
         return m.acofservice[t] == (
-            m.WACC * (m.rab[t] - legacy_rab) + m.upstream[t] + m.opex[t] + m.provisions[t]
-            + m.dwc[t] + m.da[t] + m.taxes[t]
-        )
+            m.WACC * (m.rab[t] - legacy_rab - grant_rab) + m.upstream[t] + m.opex[t] + m.provisions[t]
+            + m.dwc[t] + m.da[t] + m.taxes[t])
     model.c_acofservice = Constraint(model.T, rule=acofservice_rule)
  
     def rab_rule(m, t):
@@ -199,6 +203,14 @@ def build_model(
         replacement = m.capex_repo[t] if existing_network else 0
         return m.rab[t] == previous + m.capex_data[t] + replacement - m.da[t]
     model.c_rab = Constraint(model.T, rule=rab_rule)
+    
+    if exclude_grant_return:
+        # ---- Change 4e: grant-funded assets, which grow with new grants and wear out like the rest ----
+        def grant_rab_rule(m, t):
+            previous = 0 if t == first_t else m.grant_rab[t - 1]
+            grant_deprec = (1 / m.N_DEPREC) * sum(m.grants[s] for s in m.T if s <= t)
+            return m.grant_rab[t] == previous + m.grants[t] - grant_deprec
+        model.c_grant_rab = Constraint(model.T, rule=grant_rab_rule)
 
     if existing_network:
         # ---- Change 4a: worn-out assets are replaced (existing network + new assets after N_DEPREC years) ----

@@ -19,6 +19,7 @@ VERSIONS = [
     ("v4b capex cap", {"capex_cap": True}),
     ("v4c legacy return paid out", {"pay_legacy_return": True}),
     ("v4d no return on legacy", {"pay_legacy_return": False, "exclude_legacy_return": True}),
+    ("v4e no return on grants", {"pay_legacy_return": False, "exclude_legacy_return": True, "exclude_grant_return": True}),
 ]
 
 
