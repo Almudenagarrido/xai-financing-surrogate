@@ -47,12 +47,11 @@ if __name__ == "__main__":
             row.append(debt)
         print(f"{cost:<14.2f}" + "".join(f"{debt:>30.1f}" for debt in row))
 
-    fig, ax = plt.subplots(figsize=(6, 4))
+    fig, ax = plt.subplots(figsize=(5, 3.6))
     for (name, debts), color in zip(results.items(), ["grey", "tab:blue"]):
         ax.plot(COSTS_OF_DEBT * 100, debts, marker="o", color=color, label=name)
     ax.set_xlabel("Cost of debt (%)")
     ax.set_ylabel("Total debt (M$)")
-    ax.set_title("Reference deal: cost of debt sweep in Pyomo")
     ax.legend()
     fig.tight_layout()
 
