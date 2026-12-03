@@ -53,7 +53,8 @@ if __name__ == "__main__":
     ax.plot(TARIFFS, debts, color="black", marker="o", markersize=4, label="Total debt")
     ax.set_xlabel("Year-1 tariff")
     ax.set_ylabel("M$ over the horizon")
-    ax.legend(frameon=False, fontsize=8)
+    ax.legend(frameon=False, fontsize=8, loc="upper center", bbox_to_anchor=(0.5, 1.13), ncol=3)
+    ax.set_xticks(np.arange(0.08, 0.26, 0.04))
     ax.grid(axis="y", alpha=0.3)
     fig.tight_layout()
 
